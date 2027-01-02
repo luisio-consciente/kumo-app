@@ -1,0 +1,8 @@
+O Kumo para Android usa estas peças de código aberto:
+
+- Mihon (herdeiro do Tachiyomi), licença Apache 2.0: as classes que as extensões esperam encontrar, em eu.kanade.tachiyomi, mihon e tachiyomi. Três arquivos foram alterados e dizem isso no começo.
+- OkHttp, Okio, RxJava, Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX: Apache 2.0.
+- Injekt: MIT.   jsoup: MIT.   quickjs-android e QuickJS: Apache 2.0 e MIT.
+- Os sons têm os créditos dentro do app, em Som ambiente.
+
+O texto da licença Apache 2.0 está em mihon-apache-2.0.txt, nesta pasta.

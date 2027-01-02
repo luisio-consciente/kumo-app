@@ -1,0 +1,65 @@
+name: Monta o app do celular
+on:
+  push:
+    branches: [celular, celular-prova]
+permissions:
+  contents: write
+concurrency:
+  group: celular-${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  monta:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        v: >- # -gpu lavapipe: com swiftshader o celular virtual cai ao desenhar a página
+          ${{ fromJSON(github.ref_name == 'celular' && '[{"n": "", "img": "android-35;google_apis", "modo": "-gpu lavapipe"}]' || '[{"n": "-p", "img": "android-35;google_apis", "modo": "-gpu lavapipe"}, {"n": "-d", "img": "android-35;google_apis", "modo": "-gpu lavapipe", "parte": "baixar"}]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with: { gradle-version: '9.8.2' }
+      - name: Vai ligando um celular virtual enquanto monta
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          mkdir -p saida; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          cat > /tmp/liga.sh <<'X'
+          export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          I="system-images;${{ matrix.v.img }};x86_64"; B="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$B/sdkmanager" --install platform-tools emulator "$I"
+          echo no | "$B/avdmanager" create avd -n cel -k "$I" -d pixel_6 --force
+          F="$ANDROID_AVD_HOME/cel.avd/config.ini"; sed -i "/^hw.lcd/d" "$F"; printf "hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\n" >> "$F" # tela menor: a placa de vídeo é simulada
+          "$ANDROID_HOME/emulator/emulator" -avd cel -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -camera-back emulated -memory 4096 -cores 4 ${{ matrix.v.modo }}; echo "o celular virtual fechou com $?"
+          X
+          nohup bash /tmp/liga.sh > saida/emulador.log 2>&1 &
+      - name: Monta
+        id: monta
+        run: |
+          set -o pipefail; P=${{ github.ref_name == 'celular' && 'assembleRelease' || '' }}
+          gradle --console=plain assembleDebug $P 2>&1 | tee saida/monta.log
+          cp app/build/outputs/apk/debug/*.apk saida/prova.apk; gradle --console=plain assembleDebug -Pkumo='99 9.9.9' >> saida/monta.log 2>&1; cp app/build/outputs/apk/debug/*.apk /tmp/prova2.apk; gradle --stop >/dev/null; pkill -f KotlinCompileDaemon || true; [ -z "$P" ] || cp app/build/outputs/apk/release/*.apk saida/sem-assinatura.apk
+      - name: Espera o celular virtual
+        run: |
+          timeout 400 bash -c 'until adb devices | grep -q "emulator.*device"; do sleep 2; done; adb shell "while [ \"\$(getprop sys.boot_completed)\" != 1 ]; do sleep 2; done; input keyevent 82"'
+      - name: Usa o app como uma pessoa
+        run: timeout 840 node prova/prova.mjs saida saida/prova.apk /tmp/prova2.apk ${{ matrix.v.parte }}
+      - name: Confere o app que está no ar
+        if: always() && steps.monta.outcome == 'success' && hashFiles('prova/noar.txt') != ''
+        run: |
+          U=https://github.com/${{ github.repository }}/releases/download/atual; curl -sSLf -o /tmp/noar.apk $U/Kumo.apk; curl -sSLf -o saida/kumo-celular.json $U/kumo-celular.json
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          { "$BT/apksigner" verify --min-sdk-version 26 --print-certs /tmp/noar.apk && echo "assinatura certa"; sha256sum /tmp/noar.apk; adb logcat -c; adb uninstall app.kumo.leitor; adb install /tmp/noar.apk; adb shell am start -W -n app.kumo.leitor/.Tela; sleep 9; echo "aberto: $(adb shell pidof app.kumo.leitor)"; adb shell dumpsys package app.kumo.leitor | grep -E "versionName|versionCode"; adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -20; } > saida/noar.log 2>&1
+          adb exec-out screencap -p > saida/20-no-ar.png
+      - name: Devolve o que saiu
+        if: always()
+        run: |
+          grep -E "^e: |error:|ERROR|FAILED|What went wrong|^> |Could not" -A2 saida/monta.log | head -300 > saida/erros.txt || true
+          { free -m; sudo dmesg | tail -25; ps aux --sort=-rss | head -6 | cut -c1-160; } > saida/maquina.txt || true
+          [ -z "${{ matrix.v.parte }}" ] || rm -f saida/*.apk
+          rm -f saida/[2-7]-*.png saida/[2-7][a-z]-*.png saida/erro-*.png # foto com página de mangá não vai para o repositório, que é público
+          (cd saida; sha256sum * > somas.txt; echo "${{ steps.monta.outcome }} ${{ github.sha }}" > fim.txt; ls > lista.txt)
+          cd saida; git init -q -b saida; git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A; git commit -qm "Montagem ${{ github.sha }}"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" saida:saida-celular${{ matrix.v.n }}
