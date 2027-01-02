@@ -1,0 +1,28 @@
+name: Uma ideia
+description: Algo que deixaria o Kumo melhor.
+title: "[Uma ideia] "
+labels: ["ideia"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        O Kumo é só o leitor. Este projeto não cuida de sites, extensões nem repositórios.
+  - type: textarea
+    id: conta
+    attributes:
+      label: A ideia
+      description: O que ajudaria você, e em que parte do Kumo.
+    validations:
+      required: true
+  - type: upload
+    id: prints
+    attributes:
+      label: Imagens de exemplo
+      description: Pode ser um desenho ou a tela de outro aplicativo.
+    validations:
+      required: false
+      accept: ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm"
+  - type: textarea
+    id: aparelho
+    attributes:
+      label: Versão e aparelho

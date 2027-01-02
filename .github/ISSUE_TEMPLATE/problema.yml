@@ -1,0 +1,53 @@
+name: Um problema
+description: Algo no Kumo não funcionou como devia.
+title: "[Onde] O que houve"
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        O jeito mais fácil é pelo próprio Kumo: **Configurações, Relatar**. Ele preenche quase tudo daqui.
+        Este relato é público. Não escreva senhas nem o código que liga seus aparelhos.
+        Este é um projeto pessoal, sem suporte nem promessa de resposta. Problema de um site ou de uma extensão se resolve com quem fez.
+  - type: input
+    id: onde
+    attributes:
+      label: Onde
+      description: "Uma destas: Leitura, Capítulos, Busca e filtros, Extensões, Downloads, PC e celular, Capas, Tela e botões, Abrir e atualizar."
+      placeholder: Downloads
+    validations:
+      required: true
+  - type: input
+    id: sinal
+    attributes:
+      label: O que parece
+      placeholder: Fica parado no zero
+  - type: textarea
+    id: conta
+    attributes:
+      label: O que aconteceu
+      description: O que você fez, o que esperava e o que apareceu.
+    validations:
+      required: true
+  - type: upload
+    id: prints
+    attributes:
+      label: Prints e arquivos
+      description: Arraste os prints para cá. Pelo Kumo, eles já estão guardados com nome começando por “kumo”.
+    validations:
+      required: false
+      accept: ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt,.zip"
+  - type: textarea
+    id: aparelho
+    attributes:
+      label: Versão e aparelho
+      description: A versão aparece em Atualizações, dentro do Kumo.
+      placeholder: Kumo 1.8.0 no celular, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro do Kumo
+      description: O Kumo preenche sozinho. Pode ficar vazio.
+      render: text

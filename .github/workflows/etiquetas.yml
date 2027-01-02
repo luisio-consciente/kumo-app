@@ -1,0 +1,33 @@
+# Lê o relato que chegou e põe as etiquetas: a parte do app, o aparelho e a versão. Não roda nada do que a pessoa escreveu.
+name: Etiquetas dos relatos
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  issues: write
+concurrency:
+  group: etiquetas-${{ github.event.issue.number }}
+jobs:
+  etiqueta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/e.mjs" <<'FIM'
+          import fs from 'node:fs';
+          const e=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),i=e.issue,A=`${process.env.GITHUB_API_URL}/repos/${process.env.GITHUB_REPOSITORY}`;
+          const api=(m,u,b)=>fetch(A+u,{method:m,headers:{Authorization:'Bearer '+process.env.TOKEN,Accept:'application/vnd.github+json','User-Agent':'Kumo'},body:b&&JSON.stringify(b)});
+          const COR={'Leitura':'1d4ed8','Capítulos':'2563eb','Busca e filtros':'0891b2','Extensões':'7c3aed','Downloads':'ca8a04','PC e celular':'0d9488','Capas':'db2777','Tela e botões':'ea580c','Abrir e atualizar':'dc2626'};
+          const campo=n=>new RegExp('^### '+n+'\\s*\\n+([\\s\\S]*?)(?=\\n### |$(?![\\s\\S]))','m').exec((i.body||'').replace(/\r/g,''))?.[1].trim()||'';
+          const limpo=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),onde=limpo(campo('Onde')||/^\[([^\]]+)\]/.exec(i.title)?.[1]||''),ap=campo('Versão e aparelho');
+          const L=campo('A ideia')?[['ideia','16a34a','Uma sugestão']]:campo('O que aconteceu')?[['problema','b91c1c','Algo não funcionou']]:[];for(const[n,c]of Object.entries(COR))if(limpo(n)===onde)L.push([n,c,'Parte do Kumo']);
+          if(/no celular/i.test(ap))L.push(['celular','64748b','Aconteceu no celular']);else if(/no PC/i.test(ap))L.push(['pc','64748b','Aconteceu no PC']);
+          const v=/Kumo (\d{1,2}\.\d{1,2})(?:\.\d+)?/.exec(ap)?.[1];if(v)L.push(['versão '+v,'334155','Versão em que apareceu']);
+          const ja=new Set(i.labels.map(l=>l.name)),N=L.filter(([n])=>!ja.has(n));
+          for(const[name,color,description]of N){const r=await api('POST','/labels',{name,color,description});if(!r.ok&&r.status!==422)throw new Error('etiqueta '+r.status)}
+          if(N.length){const r=await api('POST',`/issues/${i.number}/labels`,{labels:N.map(x=>x[0])});if(!r.ok)throw new Error('relato '+r.status)}
+          console.log('etiquetas:',N.map(x=>x[0]).join(', ')||'nenhuma nova');
+          FIM
+          node "$RUNNER_TEMP/e.mjs"
